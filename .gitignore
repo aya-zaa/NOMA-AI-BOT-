@@ -1,0 +1,5 @@
+.env
+seen_offers.json
+last_digest.txt
+tg_offset.json
+__pycache__/
