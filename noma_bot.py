@@ -1,6 +1,7 @@
 import os
 import json
 import re
+import time
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
@@ -146,8 +147,8 @@ def fetch_all_feeds(max_workers=12):
 
 
 def filter_with_gemini(items):
-    # نأخذ أكبر دفعة معقولة لتفادي تجاوز حدود الطلب
-    batch = items[:60]
+    # دفعة أصغر لتقليل زمن التوليد وتفادي ReadTimeout في GitHub Actions
+    batch = items[:25]
     prompt = f"""
 أنت محلل عروض ذكاء اصطناعي. من العناصر التالية (المجمعة من مصادر متعددة و Google News RSS)،
 استخرج فقط العروض أو الخطط أو الرصيد المجاني الرسمي الخاص بالذكاء الاصطناعي
@@ -170,17 +171,23 @@ def filter_with_gemini(items):
 
     for model in GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={GEMINI_API_KEY}"
-        r = requests.post(url, json=payload, timeout=45)
-        if r.status_code in (404, 429, 503):
-            last_error = requests.HTTPError(f"{r.status_code} on {model}: {r.text[:200]}", response=r)
-            continue
-        r.raise_for_status()
-        data = r.json()
-        candidates = data.get("candidates") or []
-        parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
-        text = "".join(p.get("text", "") for p in parts).strip()
-        if text:
-            return text
+        for attempt in range(2):
+            try:
+                r = requests.post(url, json=payload, timeout=90)
+                if r.status_code in (404, 429, 500, 503):
+                    last_error = requests.HTTPError(f"{r.status_code} on {model}: {r.text[:200]}", response=r)
+                    time.sleep(3 * (attempt + 1))
+                    continue
+                r.raise_for_status()
+                data = r.json()
+                candidates = data.get("candidates") or []
+                parts = ((candidates[0].get("content") or {}).get("parts") or []) if candidates else []
+                text = "".join(p.get("text", "") for p in parts).strip()
+                if text:
+                    return text
+            except requests.exceptions.RequestException as e:
+                last_error = e
+                time.sleep(3 * (attempt + 1))
 
     if last_error:
         raise last_error
@@ -243,7 +250,7 @@ def main():
             send_telegram(CHAT_ID, full_msg)
             with open(LAST_DIGEST_FILE, "w", encoding="utf-8") as f:
                 f.write(full_msg)
-        for x in new_items[:60]:
+        for x in new_items[:25]:
             seen.add(x["url"])
         save_json(SEEN_FILE, list(seen))
 
