@@ -1,9 +1,16 @@
 name: Daily Programming Post
 
 on:
-  schedule:
-    - cron: "0 7 * * *" # كل يوم 07:00 UTC = 08:00 بتوقيت الجزائر
-  workflow_dispatch: # manual run: always sends a post
+  # No GitHub schedule: cron-job.org triggers this daily at 08:00 Algeria
+  # time with inputs.force=false, so the once-a-day guard still protects
+  # against a double trigger. A manual run defaults to force=true and
+  # always sends a post immediately.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Send even if today's post already went out"
+        type: boolean
+        default: true
 
 jobs:
   send-post:
@@ -28,8 +35,9 @@ jobs:
           # Friend: receives programming posts only, never AI deals.
           FRIEND_TELEGRAM_CHAT_ID: ${{ secrets.FRIEND_TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          # Cron respects the once-a-day guard; a manual run always sends.
-          FORCE_POST: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          # cron-job.org sends force=false (once-a-day guard applies);
+          # a manual run defaults to force=true and always sends.
+          FORCE_POST: ${{ inputs.force && '1' || '' }}
         run: python programming_post.py
       - name: Save state
         run: |

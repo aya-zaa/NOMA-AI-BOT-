@@ -1,8 +1,7 @@
 name: Daily AI Free Offers Bot
 
 on:
-  schedule:
-    - cron: "0 8 * * *" # كل يوم الساعة 08:00 UTC
+  # No GitHub schedule: cron-job.org triggers this daily at 09:00 Algeria time.
   workflow_dispatch:
 
 jobs:

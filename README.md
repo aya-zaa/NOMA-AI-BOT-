@@ -6,7 +6,8 @@ Telegram bot with two strictly separated jobs:
    offers from RSS sources, filters them with Gemini, and sends them only
    to the owner's private chat. The `/deals` command answers only the owner.
 2. **Daily programming post (owner + friend)** — `programming_post.py`
-   designs one Arabic programming post per day (1080×1350 slides; the\n   number of slides follows the topic, caption
+   designs one Arabic programming post per day (1080×1350 slides; the
+   number of slides follows the topic, caption
    and hashtags ready to copy) and sends it privately to the owner and her
    friend, who publish it manually on their shared programming account.
    Categories rotate daily: tip, common mistake, shortcut, question,
@@ -15,9 +16,15 @@ Telegram bot with two strictly separated jobs:
 
 ## Schedule
 
-- AI deals: daily at 08:00 UTC (`.github/workflows/daily_ai_deals.yml`)
-- Programming post: cron daily at 07:00 UTC / 08:00 Algeria time;\n  a manual workflow run always sends a post immediately
-  (`.github/workflows/daily_programming_post.yml`)
+No GitHub schedule is used (it can run hours late). Both workflows are
+triggered by cron-job.org calling the GitHub `workflow_dispatch` API:
+
+- Programming post: daily at 08:00 Algeria time, with `force=false` so the
+  once-a-day guard applies (`.github/workflows/daily_programming_post.yml`)
+- AI deals: daily at 09:00 Algeria time
+  (`.github/workflows/daily_ai_deals.yml`)
+
+A manual workflow run always sends a programming post immediately.
 
 ## Secrets (GitHub Actions)
 
