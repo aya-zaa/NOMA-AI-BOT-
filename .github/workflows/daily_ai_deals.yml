@@ -1,8 +1,16 @@
-name: Daily AI Free Offers Bot
+name: Daily NOMA (programming post + AI deals)
 
 on:
-  # No GitHub schedule: cron-job.org triggers this daily at 09:00 Algeria time.
+  # No GitHub schedule and only ONE cron job: cron-job.org triggers this
+  # workflow once a day at 08:00 Algeria time with inputs.force=false, and
+  # the single run sends both the programming post and the AI deals.
+  # A manual run defaults to force=true and always sends a post.
   workflow_dispatch:
+    inputs:
+      force:
+        description: "Send a programming post even if today's already went out"
+        type: boolean
+        default: true
 
 jobs:
   run-bot:
@@ -14,18 +22,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
-        run: pip install requests feedparser
-      - name: Run bot
+      - name: Install dependencies and Arabic fonts
+        run: |
+          pip install requests feedparser Pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-dejavu-core
+      # 1) Daily programming post -> owner + friend (never AI deals).
+      - name: Send daily programming post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FRIEND_TELEGRAM_CHAT_ID: ${{ secrets.FRIEND_TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # cron-job.org sends force=false (once-a-day guard applies);
+          # a manual run defaults to force=true and always sends.
+          FORCE_POST: ${{ inputs.force && '1' || '' }}
+        run: python programming_post.py
+      # 2) AI deals -> owner only, even if the post step failed.
+      - name: Send AI deals (owner only)
+        if: always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python noma_bot.py
       - name: Save state
+        if: always()
         run: |
           git config user.name "bot"
           git config user.email "bot@users.noreply.github.com"
-          git add seen_offers.json last_digest.txt tg_offset.json || true
+          git add post_state.json seen_offers.json last_digest.txt tg_offset.json || true
           git commit -m "Update bot state" || true
           git push || true

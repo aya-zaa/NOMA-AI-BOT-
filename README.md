@@ -16,13 +16,12 @@ Telegram bot with two strictly separated jobs:
 
 ## Schedule
 
-No GitHub schedule is used (it can run hours late). Both workflows are
-triggered by cron-job.org calling the GitHub `workflow_dispatch` API:
-
-- Programming post: daily at 08:00 Algeria time, with `force=false` so the
-  once-a-day guard applies (`.github/workflows/daily_programming_post.yml`)
-- AI deals: daily at 09:00 Algeria time
-  (`.github/workflows/daily_ai_deals.yml`)
+No GitHub schedule is used (it can run hours late). One cron-job.org job
+triggers the single workflow (`.github/workflows/daily_ai_deals.yml`) once
+a day at 08:00 Algeria time through the GitHub `workflow_dispatch` API,
+with `force=false` so the once-a-day guard applies. That one run sends
+both the programming post (owner + friend) and the AI deals (owner only),
+as separate messages.
 
 A manual workflow run always sends a programming post immediately.
 
