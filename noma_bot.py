@@ -231,9 +231,19 @@ def handle_deals_command():
         msg = upd.get("message") or {}
         text = (msg.get("text") or "").strip()
         chat_id = str((msg.get("chat") or {}).get("id", ""))
-        if text.startswith("/deals") and chat_id:
+        # AI deals are private to the owner: /deals answers her chat only,
+        # never the friend who receives the daily programming posts.
+        if text.startswith("/deals") and chat_id == str(CHAT_ID):
             reply = last_digest or "ما كانش ملخص عروض محفوظ حالياً."
             send_telegram(chat_id, reply)
+        elif text.startswith("/start") and chat_id:
+            send_telegram(
+                chat_id,
+                "أهلاً 👋 منشور البرمجة اليومي يوصلك هنا كل صباح.\n"
+                f"معرف حسابك (chat ID) هو: {chat_id}",
+            )
+        elif text.startswith("/myid") and chat_id:
+            send_telegram(chat_id, f"معرف حسابك (chat ID) هو: {chat_id}")
 
     save_json(OFFSET_FILE, {"offset": offset})
 

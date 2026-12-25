@@ -1,0 +1,40 @@
+name: Daily Programming Post
+
+on:
+  schedule:
+    - cron: "0 7 * * *" # كل يوم 07:00 UTC = 08:00 بتوقيت الجزائر
+  workflow_dispatch: # manual run: always sends a post
+
+jobs:
+  send-post:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies and Arabic fonts
+        run: |
+          pip install requests Pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-dejavu-core
+      - name: Send daily programming post
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          # Owner (Aya). AI deals also go only to this chat, from noma_bot.py.
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Friend: receives programming posts only, never AI deals.
+          FRIEND_TELEGRAM_CHAT_ID: ${{ secrets.FRIEND_TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Cron respects the once-a-day guard; a manual run always sends.
+          FORCE_POST: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: python programming_post.py
+      - name: Save state
+        run: |
+          git config user.name "bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add post_state.json || true
+          git commit -m "Update programming post state" || true
+          git push || true
